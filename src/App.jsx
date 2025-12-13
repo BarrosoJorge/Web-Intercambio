@@ -5,6 +5,7 @@ import {
   getExchange,
   getHostExchanges,
   addPair,
+  deleteExchange,
 } from './firebaseService'
 
 function App() {
@@ -169,6 +170,22 @@ function App() {
     setLoading(false)
   }
 
+  const deleteExchangeConfirm = async (exchangeId) => {
+    const confirm = window.confirm('¿Estás seguro de que quieres eliminar este intercambio? Esta acción no se puede deshacer.')
+    if (confirm) {
+      setLoading(true)
+      try {
+        await deleteExchange(exchangeId)
+        await loadHostExchanges(hostEmail)
+        alert('Intercambio eliminado correctamente')
+      } catch (error) {
+        console.error('Error:', error)
+        alert('Error al eliminar el intercambio')
+      }
+      setLoading(false)
+    }
+  }
+
   const resetApp = () => {
     setParticipants([])
     setNewName('')
@@ -293,18 +310,32 @@ function App() {
                 {hostExchanges.map((exchange) => (
                   <div
                     key={exchange.id}
-                    className="bg-blue-50 p-4 rounded-xl hover:shadow-lg cursor-pointer"
-                    onClick={() => accessExchange(exchange)}
+                    className="bg-blue-50 p-4 rounded-xl hover:shadow-lg cursor-pointer flex justify-between items-start"
                   >
-                    <p className="font-black text-blue-900">
-                      👥 {exchange.participants.length} participantes
-                    </p>
-                    <p className="text-sm text-blue-700">
-                      🎁 {exchange.pairs.length} emparejamientos
-                    </p>
-                    <p className="text-xs text-gray-600 mt-1">
-                      {exchange.createdAt?.toDate?.()?.toLocaleDateString?.('es-ES') || 'Fecha desconocida'}
-                    </p>
+                    <div 
+                      className="flex-1"
+                      onClick={() => accessExchange(exchange)}
+                    >
+                      <p className="font-black text-blue-900">
+                        👥 {exchange.participants.length} participantes
+                      </p>
+                      <p className="text-sm text-blue-700">
+                        🎁 {exchange.pairs.length} emparejamientos
+                      </p>
+                      <p className="text-xs text-gray-600 mt-1">
+                        {exchange.createdAt?.toDate?.()?.toLocaleDateString?.('es-ES') || 'Fecha desconocida'}
+                      </p>
+                    </div>
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        deleteExchangeConfirm(exchange.id)
+                      }}
+                      className="bg-red-500 hover:bg-red-600 text-white font-black px-3 py-1 rounded text-lg"
+                      title="Eliminar intercambio"
+                    >
+                      ✕
+                    </button>
                   </div>
                 ))}
               </div>
@@ -550,8 +581,17 @@ function App() {
                 ← Mis Intercambios
               </button>
               <button
+                onClick={() => {
+                  deleteExchangeConfirm(currentSessionId)
+                  setCurrentPage('organizer-home')
+                }}
+                className="flex-1 bg-red-500 hover:bg-red-600 text-white font-bold py-3 px-4 rounded-xl"
+              >
+                🗑️ Eliminar
+              </button>
+              <button
                 onClick={resetApp}
-                className="flex-1 bg-red-500 text-white font-bold py-3 px-4 rounded-xl"
+                className="flex-1 bg-gray-600 text-white font-bold py-3 px-4 rounded-xl"
               >
                 Salir
               </button>
