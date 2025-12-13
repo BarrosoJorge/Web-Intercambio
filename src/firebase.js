@@ -2,14 +2,13 @@ import { initializeApp } from 'firebase/app'
 import { getFirestore } from 'firebase/firestore'
 
 // Configuración de Firebase
-// ⚠️ IMPORTANTE: Reemplaza estos valores con los de tu proyecto Firebase
 const firebaseConfig = {
-  apiKey: "AIzaSyD8k1234567890abcdefghijklmnopqrstu",
-  authDomain: "intercambio-regalos.firebaseapp.com",
-  projectId: "intercambio-regalos",
-  storageBucket: "intercambio-regalos.appspot.com",
-  messagingSenderId: "123456789",
-  appId: "1:123456789:web:abcdef1234567890"
+  apiKey: "AIzaSyCg3Kp-g6ODssv75cfwiXgpojoCwuqY1Yc",
+  authDomain: "web-intercambio.firebaseapp.com",
+  projectId: "web-intercambio",
+  storageBucket: "web-intercambio.firebasestorage.app",
+  messagingSenderId: "793877763438",
+  appId: "1:793877763438:web:38073c31624a70510e1d7f"
 }
 
 // Inicializar Firebase
