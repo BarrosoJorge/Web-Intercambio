@@ -22,6 +22,8 @@ function App() {
   const [showHostLogin, setShowHostLogin] = useState(false)
   const [loading, setLoading] = useState(false)
   const [exchangeData, setExchangeData] = useState(null)
+  const [showPairs, setShowPairs] = useState(false)
+  const [shareLinks, setShareLinks] = useState([])
 
   // Detectar link compartido
   useEffect(() => {
@@ -93,6 +95,7 @@ function App() {
       setShareLink(link)
       setCurrentSessionId(exchangeId)
       setShowLinkMessage(true)
+      setShareLinks([...shareLinks, link])
     } catch (error) {
       console.error('Error:', error)
       alert('Error al generar el link')
@@ -100,8 +103,8 @@ function App() {
     setLoading(false)
   }
 
-  const copyToClipboard = () => {
-    navigator.clipboard.writeText(shareLink)
+  const copyToClipboard = (link) => {
+    navigator.clipboard.writeText(link)
     alert('¡Link copiado!')
   }
 
@@ -155,6 +158,8 @@ function App() {
         setParticipants(data.participants || [])
         setUsedPairs(data.pairs || [])
         setCurrentSessionId(exchange.id)
+        setShowPairs(false)
+        setShareLinks([`${window.location.origin}?session=${exchange.id}`])
         setCurrentPage('organizer-view')
       }
     } catch (error) {
@@ -174,8 +179,23 @@ function App() {
     setShowLinkMessage(false)
     setHostEmail('')
     setShowHostLogin(false)
+    setShowPairs(false)
+    setShareLinks([])
     setCurrentPage('home')
     window.history.replaceState({}, document.title, window.location.pathname)
+  }
+
+  // Calcular estadísticas
+  const countPendingGive = participants.length - usedPairs.length
+  const countPendingReceive = participants.length - usedPairs.filter((p, i) => usedPairs.findIndex(x => x.to === p.to) === i).length
+
+  const getParticipantStatus = (name) => {
+    const givePair = usedPairs.find(p => p.from === name)
+    const receivePair = usedPairs.find(p => p.to === name)
+    return {
+      gives: !!givePair,
+      receives: !!receivePair
+    }
   }
 
   if (loading) {
@@ -375,15 +395,19 @@ function App() {
             {showLinkMessage && (
               <div className="bg-purple-100 border-3 border-purple-500 rounded-2xl p-6 space-y-4">
                 <p className="font-bold text-purple-900">✅ Link generado</p>
-                <div className="bg-white p-4 rounded-lg break-all">
-                  <p className="text-sm font-mono text-purple-700">{shareLink}</p>
+                <div className="space-y-2">
+                  {shareLinks.map((link, idx) => (
+                    <div key={idx} className="bg-white p-4 rounded-lg break-all">
+                      <p className="text-sm font-mono text-purple-700">{link}</p>
+                      <button
+                        onClick={() => copyToClipboard(link)}
+                        className="mt-2 text-purple-600 hover:text-purple-800 font-bold text-sm"
+                      >
+                        📋 Copiar
+                      </button>
+                    </div>
+                  ))}
                 </div>
-                <button
-                  onClick={copyToClipboard}
-                  className="w-full bg-purple-600 text-white font-bold py-3 px-6 rounded-xl"
-                >
-                  📋 Copiar
-                </button>
               </div>
             )}
 
@@ -411,39 +435,112 @@ function App() {
               Intercambio en Progreso
             </h2>
 
-            <div className="bg-blue-50 rounded-2xl p-6">
-              <h3 className="text-2xl font-black text-blue-800 mb-4">
-                👥 Participantes
-              </h3>
-              <div className="grid grid-cols-2 gap-3">
-                {participants.map((name) => (
-                  <div key={name} className="bg-blue-200 p-4 rounded-xl">
-                    <span className="font-bold">{name}</span>
+            {/* Contadores */}
+            <div className="grid grid-cols-2 gap-4">
+              <div className="bg-yellow-100 border-2 border-yellow-500 rounded-xl p-4 text-center">
+                <p className="text-3xl font-black text-yellow-600">{countPendingGive}</p>
+                <p className="text-sm font-bold text-yellow-900">Pendientes por dar 🎁</p>
+              </div>
+              <div className="bg-green-100 border-2 border-green-500 rounded-xl p-4 text-center">
+                <p className="text-3xl font-black text-green-600">{participants.length - usedPairs.filter((p, i) => usedPairs.findIndex(x => x.to === p.to) === i).length}</p>
+                <p className="text-sm font-bold text-green-900">Pendientes por recibir 📬</p>
+              </div>
+            </div>
+
+            {/* Links */}
+            <div className="bg-purple-50 rounded-2xl p-6">
+              <h3 className="text-xl font-black text-purple-800 mb-3">🔗 Links de Acceso</h3>
+              <div className="space-y-2">
+                {shareLinks.map((link, idx) => (
+                  <div key={idx} className="flex gap-2 items-center">
+                    <input
+                      type="text"
+                      value={link}
+                      readOnly
+                      className="flex-1 px-3 py-2 bg-white border border-purple-300 rounded text-xs font-mono"
+                    />
+                    <button
+                      onClick={() => copyToClipboard(link)}
+                      className="bg-purple-600 text-white px-3 py-2 rounded font-bold"
+                    >
+                      📋
+                    </button>
                   </div>
                 ))}
               </div>
             </div>
 
-            <div className="bg-green-50 rounded-2xl p-6">
-              <h3 className="text-2xl font-black text-green-800 mb-4">
-                🎁 Emparejamientos
-              </h3>
-              {usedPairs.length === 0 ? (
-                <p className="text-green-600 italic text-center py-6">
-                  Sin emparejamientos aún
-                </p>
-              ) : (
-                <div className="space-y-2">
-                  {usedPairs.map((pair, idx) => (
-                    <div key={idx} className="bg-green-200 p-4 rounded-xl text-center">
-                      <p className="font-bold">
-                        {pair.from} → {pair.to}
-                      </p>
-                    </div>
-                  ))}
+            {/* Botón mostrar/ocultar */}
+            <button
+              onClick={() => setShowPairs(!showPairs)}
+              className="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-black py-3 px-6 rounded-xl text-lg"
+            >
+              {showPairs ? '👁️ Ocultar emparejamientos' : '👁️ Ver emparejamientos'}
+            </button>
+
+            {/* Tabla de emparejamientos (oculta por defecto) */}
+            {showPairs && (
+              <div className="bg-gray-50 rounded-2xl p-6">
+                <h3 className="text-xl font-black text-gray-800 mb-4">📊 Estado de Participantes</h3>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="border-b-2 border-gray-300">
+                        <th className="text-left font-black py-2">Participante</th>
+                        <th className="text-center font-black py-2">Recibe ✓</th>
+                        <th className="text-center font-black py-2">Da ✓</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {participants.map((name) => {
+                        const status = getParticipantStatus(name)
+                        return (
+                          <tr key={name} className="border-b border-gray-200 hover:bg-blue-50">
+                            <td className="py-3 font-bold">{name}</td>
+                            <td className="text-center py-3">
+                              {status.receives ? (
+                                <span className="text-2xl">✅</span>
+                              ) : (
+                                <span className="text-2xl">⏳</span>
+                              )}
+                            </td>
+                            <td className="text-center py-3">
+                              {status.gives ? (
+                                <span className="text-2xl">✅</span>
+                              ) : (
+                                <span className="text-2xl">⏳</span>
+                              )}
+                            </td>
+                          </tr>
+                        )
+                      })}
+                    </tbody>
+                  </table>
                 </div>
-              )}
-            </div>
+              </div>
+            )}
+
+            {/* Detalles de emparejamientos (oculto) */}
+            {showPairs && (
+              <div className="bg-green-50 rounded-2xl p-6">
+                <h3 className="text-xl font-black text-green-800 mb-4">🎁 Detalles de Regalos</h3>
+                {usedPairs.length === 0 ? (
+                  <p className="text-green-600 italic text-center py-6">
+                    Sin emparejamientos aún
+                  </p>
+                ) : (
+                  <div className="space-y-2">
+                    {usedPairs.map((pair, idx) => (
+                      <div key={idx} className="bg-white p-4 rounded-xl border-l-4 border-green-500">
+                        <p className="font-black text-gray-800">
+                          {pair.from} → {pair.to}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
 
             <div className="flex gap-3">
               <button
