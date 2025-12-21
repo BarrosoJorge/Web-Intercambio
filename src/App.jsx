@@ -6,6 +6,7 @@ import {
   getHostExchanges,
   addPair,
   deleteExchange,
+  listenToExchange,
 } from './firebaseService'
 
 function App() {
@@ -34,6 +35,29 @@ function App() {
       loadExchangeData(sessionId)
     }
   }, [])
+
+  // Escuchar cambios en tiempo real
+  useEffect(() => {
+    if (currentSessionId && currentPage === 'participant') {
+      const unsubscribe = listenToExchange(currentSessionId, (data) => {
+        setParticipants(data.participants || [])
+        setUsedPairs(data.pairs || [])
+      })
+      return () => unsubscribe()
+    }
+  }, [currentSessionId, currentPage])
+
+  // Escuchar cambios en tiempo real para anfitrión
+  useEffect(() => {
+    if (currentSessionId && currentPage === 'organizer-view') {
+      const unsubscribe = listenToExchange(currentSessionId, (data) => {
+        setParticipants(data.participants || [])
+        setUsedPairs(data.pairs || [])
+        setExchangeData(data)
+      })
+      return () => unsubscribe()
+    }
+  }, [currentSessionId, currentPage])
 
   // Cargar datos del intercambio
   const loadExchangeData = async (exchangeId) => {

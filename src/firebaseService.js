@@ -9,7 +9,8 @@ import {
   where,
   updateDoc,
   deleteDoc,
-  Timestamp
+  Timestamp,
+  onSnapshot
 } from 'firebase/firestore'
 
 // Crear un nuevo intercambio
@@ -110,6 +111,24 @@ export const deleteExchange = async (exchangeId) => {
     await deleteDoc(doc(db, 'exchanges', exchangeId))
   } catch (error) {
     console.error('Error eliminando intercambio:', error)
+    throw error
+  }
+}
+
+// Escuchar cambios en tiempo real
+export const listenToExchange = (exchangeId, callback) => {
+  try {
+    const docRef = doc(db, 'exchanges', exchangeId)
+    const unsubscribe = onSnapshot(docRef, (docSnap) => {
+      if (docSnap.exists()) {
+        callback(docSnap.data())
+      }
+    }, (error) => {
+      console.error('Error escuchando cambios:', error)
+    })
+    return unsubscribe
+  } catch (error) {
+    console.error('Error configurando listener:', error)
     throw error
   }
 }
