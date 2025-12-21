@@ -22,10 +22,13 @@ async function stressTest() {
     const pages = [];
     const results = [];
 
-    // Crear múltiples navegadores (máx 3 para no saturar)
+    // Crear múltiples navegadores con protocolo timeout mayor
     const maxBrowsers = Math.min(numUsers, 3);
     for (let i = 0; i < maxBrowsers; i++) {
-      const browser = await puppeteer.launch({ headless: true });
+      const browser = await puppeteer.launch({ 
+        headless: true,
+        protocolTimeout: 180000  // 180 segundos para comandos del protocolo
+      });
       browsers.push(browser);
     }
 

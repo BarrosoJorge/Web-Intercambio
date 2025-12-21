@@ -15,12 +15,24 @@ async function testSimultaneousRequests() {
   console.log(`📡 Link de intercambio: ${exchangeLink}`);
 
   try {
-    // Abrir múltiples navegadores
+    // Abrir múltiples navegadores con timeout aumentado
     const browsers = await Promise.all([
-      puppeteer.launch({ headless: false }),
-      puppeteer.launch({ headless: false }),
-      puppeteer.launch({ headless: false }),
-      puppeteer.launch({ headless: false }),
+      puppeteer.launch({ 
+        headless: false,
+        protocolTimeout: 180000 
+      }),
+      puppeteer.launch({ 
+        headless: false,
+        protocolTimeout: 180000 
+      }),
+      puppeteer.launch({ 
+        headless: false,
+        protocolTimeout: 180000 
+      }),
+      puppeteer.launch({ 
+        headless: false,
+        protocolTimeout: 180000 
+      }),
     ]);
 
     console.log('✅ 4 navegadores abiertos');
@@ -31,7 +43,10 @@ async function testSimultaneousRequests() {
     );
 
     console.log('📖 Navegando a la página...');
-    await Promise.all(pages.map((page) => page.goto(exchangeLink)));
+    await Promise.all(pages.map((page) => page.goto(exchangeLink, { 
+      waitUntil: 'domcontentloaded',
+      timeout: 60000
+    })));
 
     // Esperar a que cargue la página
     await new Promise((resolve) => setTimeout(resolve, 3000));
