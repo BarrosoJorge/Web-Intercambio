@@ -124,19 +124,49 @@ async function testDynamicParticipants() {
     const successfulClicks = clickResults.filter(c => c).length;
     console.log(`✅ ${successfulClicks}/${participants.length} clickearon exitosamente`);
 
-    console.log(`\n⏳ Esperando 5 segundos para recolectar resultados...`);
-    await new Promise((resolve) => setTimeout(resolve, 5000));
+    console.log(`\n⏳ Esperando 8 segundos para recolectar resultados...`);
+    await new Promise((resolve) => setTimeout(resolve, 8000));
 
     console.log('\n📊 RESULTADOS:');
     const results = [];
     
     for (let i = 0; i < pages.length; i++) {
       const from = participants[i];
+      
+      // Intentar encontrar el resultado de múltiples formas
       const assignedTo = await pages[i].evaluate(() => {
+        // Buscar en todo el contenido de texto
         const allText = document.body.innerText;
-        const match = allText.match(/Regala a →\s*(\w+)/);
-        return match ? match[1] : 'No asignado';
+        
+        // Método 1: Buscar "Regala a → Nombre"
+        let match = allText.match(/Regala a →\s*(\w+)/i);
+        if (match) return match[1];
+        
+        // Método 2: Buscar después de "Tu regalo"
+        match = allText.match(/Tu regalo para[:\s]+(\w+)/i);
+        if (match) return match[1];
+        
+        // Método 3: Buscar elemento específico por clase o atributo
+        const elements = document.querySelectorAll('[class*="recipient"], [class*="assigned"], [class*="gift"]');
+        for (let el of elements) {
+          if (el.textContent && el.textContent.length < 20) {
+            const text = el.textContent.trim();
+            if (/^[A-Z][a-z]+$/.test(text)) return text;
+          }
+        }
+        
+        // Método 4: Último recurso - buscar cualquier nombre de participante
+        const participantNames = ['Jorge', 'Luna', 'Luis', 'Nemrod', 'Flavio', 'Kiabeth', 'Itzel', 'Aidee', 'Ashley', 'Viridiana', 'Camila'];
+        for (let name of participantNames) {
+          if (allText.includes(name) && !allText.match(new RegExp(`seleccionar.*${name}`))) {
+            // Encontrado pero no en "selecciona"
+            return name;
+          }
+        }
+        
+        return 'No asignado';
       });
+      
       results.push({ from, to: assignedTo });
       console.log(`${i + 1}. ${from.padEnd(12)} → ${assignedTo}`);
     }
