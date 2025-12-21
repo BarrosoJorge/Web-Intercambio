@@ -74,6 +74,11 @@ export const getHostExchanges = async (hostEmail) => {
 // Agregar un emparejamiento (con transacción atómica para evitar race conditions)
 export const addPairAtomic = async (exchangeId, from, to) => {
   try {
+    // Validación previa
+    if (from === to) {
+      throw new Error('No puedes regalarte a ti mismo')
+    }
+
     const result = await runTransaction(db, async (transaction) => {
       const docRef = doc(db, 'exchanges', exchangeId)
       const exchangeSnap = await transaction.get(docRef)
@@ -99,6 +104,11 @@ export const addPairAtomic = async (exchangeId, from, to) => {
         return { success: false, reason: 'recipient_taken' }
       }
 
+      // Validación final: no auto-asignación
+      if (from === to) {
+        return { success: false, reason: 'self_assignment' }
+      }
+
       // Agregar el nuevo par
       const updatedPairs = [...pairs, { from, to }]
       
@@ -111,8 +121,12 @@ export const addPairAtomic = async (exchangeId, from, to) => {
       return { success: true, to, reason: 'assigned' }
     })
 
-    if (!result.success && result.reason === 'recipient_taken') {
-      throw new Error(`${to} fue reclado por otro usuario justo antes. Intenta de nuevo.`)
+    if (!result.success) {
+      if (result.reason === 'recipient_taken') {
+        throw new Error(`${to} fue reclado por otro usuario justo antes. Intenta de nuevo.`)
+      } else if (result.reason === 'self_assignment') {
+        throw new Error('No puedes regalarte a ti mismo')
+      }
     }
 
     return result.to
