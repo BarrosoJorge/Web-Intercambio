@@ -11,7 +11,7 @@ import {
   deleteDoc,
   Timestamp,
   onSnapshot,
-  writeBatch
+  runTransaction
 } from 'firebase/firestore'
 
 // Crear un nuevo intercambio
@@ -71,44 +71,53 @@ export const getHostExchanges = async (hostEmail) => {
   }
 }
 
-// Agregar un emparejamiento (con validación para evitar duplicados)
+// Agregar un emparejamiento (con transacción atómica para evitar race conditions)
 export const addPairAtomic = async (exchangeId, from, to) => {
   try {
-    const docRef = doc(db, 'exchanges', exchangeId)
-    const exchange = await getDoc(docRef)
+    const result = await runTransaction(db, async (transaction) => {
+      const docRef = doc(db, 'exchanges', exchangeId)
+      const exchangeSnap = await transaction.get(docRef)
 
-    if (!exchange.exists()) {
-      throw new Error('Intercambio no encontrado')
-    }
+      if (!exchangeSnap.exists()) {
+        throw new Error('Intercambio no encontrado')
+      }
 
-    const exchangeData = exchange.data()
-    const pairs = exchangeData.pairs || []
+      const exchangeData = exchangeSnap.data()
+      const pairs = exchangeData.pairs || []
 
-    // Verificar si 'from' ya tiene una asignación
-    const alreadyAssigned = pairs.some(p => p.from === from)
-    if (alreadyAssigned) {
-      return pairs.find(p => p.from === from).to
-    }
+      // Verificar si 'from' ya tiene una asignación
+      const alreadyAssigned = pairs.some(p => p.from === from)
+      if (alreadyAssigned) {
+        const existingTo = pairs.find(p => p.from === from).to
+        return { success: true, to: existingTo, reason: 'already_assigned' }
+      }
 
-    // Verificar si 'to' ya está asignado a alguien más
-    const recipientAlreadyUsed = pairs.some(p => p.to === to)
-    if (recipientAlreadyUsed) {
-      throw new Error(`${to} ya tiene un regalador asignado. Intenta de nuevo.`)
-    }
+      // *** VALIDACIÓN CRÍTICA: Verificar si 'to' ya está asignado a alguien más ***
+      // Esto se ejecuta DENTRO de la transacción, garantizando atomicidad
+      const recipientAlreadyUsed = pairs.some(p => p.to === to)
+      if (recipientAlreadyUsed) {
+        return { success: false, reason: 'recipient_taken' }
+      }
 
-    // Usar batch para garantizar atomicidad
-    const batch = writeBatch(db)
-    const updatedPairs = [...pairs, { from, to }]
-    
-    batch.update(docRef, {
-      pairs: updatedPairs,
-      updatedAt: Timestamp.now()
+      // Agregar el nuevo par
+      const updatedPairs = [...pairs, { from, to }]
+      
+      // Escribir atómicamente
+      transaction.update(docRef, {
+        pairs: updatedPairs,
+        updatedAt: Timestamp.now()
+      })
+
+      return { success: true, to, reason: 'assigned' }
     })
 
-    await batch.commit()
-    return to
+    if (!result.success && result.reason === 'recipient_taken') {
+      throw new Error(`${to} fue reclado por otro usuario justo antes. Intenta de nuevo.`)
+    }
+
+    return result.to
   } catch (error) {
-    console.error('Error agregando emparejamiento:', error)
+    console.error('Error en transacción:', error)
     throw error
   }
 }

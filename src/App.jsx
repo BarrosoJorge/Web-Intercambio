@@ -160,20 +160,34 @@ function App() {
       return
     }
 
-    const randomIndex = Math.floor(Math.random() * available.length)
-    const assigned = available[randomIndex]
+    let attempts = 0
+    const maxAttempts = 3
+    let assigned = null
 
-    try {
-      // Intenta asignar - si falla, otro usuario lo reclamó primero
-      const result = await addPair(currentSessionId, selectedName, assigned)
-      setAssignedTo(result)
-      const newPairs = [...usedPairs, { from: selectedName, to: result }]
-      setUsedPairs(newPairs)
-    } catch (error) {
-      console.error('Error asignando:', error)
-      // Si hay error, significa que otro usuario reclamó a esa persona primero
-      // Mostrar mensaje y permitir reintentar
-      alert(`Oops! ${assigned} fue rápido y lo reclamó otro. Intenta de nuevo 🎲`)
+    // Reintentar hasta 3 veces si otro usuario reclama la persona
+    while (attempts < maxAttempts && !assigned) {
+      attempts++
+      const randomIndex = Math.floor(Math.random() * available.length)
+      const candidate = available[randomIndex]
+
+      try {
+        // Intenta asignar - falla si otro usuario lo reclamó primero
+        const result = await addPair(currentSessionId, selectedName, candidate)
+        assigned = result
+        setAssignedTo(assigned)
+        const newPairs = [...usedPairs, { from: selectedName, to: assigned }]
+        setUsedPairs(newPairs)
+      } catch (error) {
+        console.error(`Intento ${attempts}:`, error.message)
+        
+        if (attempts < maxAttempts) {
+          // Reintentar con otra persona
+          continue
+        } else {
+          // Ya no hay intentos disponibles
+          alert('Oops! Todos fueron muy rápidos. Intenta de nuevo en un momento 🎲')
+        }
+      }
     }
   }
 

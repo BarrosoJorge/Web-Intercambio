@@ -52,17 +52,36 @@ async function stressTest() {
     console.log('🎯 Seleccionando participantes simultáneamente...');
 
     // Seleccionar participantes
-    const participants = ['Persona1', 'Persona2', 'Persona3', 'Persona4', 'Persona5'];
+    console.log('📝 Detectando participantes disponibles...');
+    
+    // Obtener los participantes reales del primer navegador
+    const availableParticipants = await pages[0].page.evaluate(() => {
+      const select = document.querySelector('select');
+      if (!select) return [];
+      return Array.from(select.options)
+        .map(opt => opt.value)
+        .filter(val => val && val !== '');
+    });
+
+    console.log(`✅ Participantes detectados: ${availableParticipants.join(', ')}`);
+
+    if (availableParticipants.length === 0) {
+      console.error('❌ No se encontraron participantes. ¿Está correctamente cargada la página?');
+      process.exit(1);
+    }
     
     await Promise.all(
       pages.map(({ page }, index) => {
-        const participant = participants[index % participants.length];
+        const participant = availableParticipants[index % availableParticipants.length];
+        console.log(`  → Usuario ${index + 1} seleccionará: ${participant}`);
         return page.evaluate((name) => {
           const select = document.querySelector('select');
           if (select) {
             select.value = name;
             select.dispatchEvent(new Event('change', { bubbles: true }));
+            return true;
           }
+          return false;
         }, participant);
       })
     );
@@ -76,10 +95,12 @@ async function stressTest() {
     const clickResults = await Promise.all(
       pages.map(({ page, userId }) =>
         page.evaluate(() => {
+          // Buscar el botón con texto "Descubrir" o "¡Descubrir!"
           const buttons = document.querySelectorAll('button');
-          const discoverButton = Array.from(buttons).find((btn) =>
-            btn.textContent.includes('Descubrir')
-          );
+          const discoverButton = Array.from(buttons).find((btn) => {
+            const text = btn.textContent.toLowerCase();
+            return text.includes('descubrir');
+          });
           if (discoverButton) {
             discoverButton.click();
             return true;
@@ -94,6 +115,10 @@ async function stressTest() {
 
     const successfulClicks = clickResults.filter((r) => r.clicked).length;
     console.log(`✅ ${successfulClicks}/${numUsers} clickearon exitosamente`);
+
+    if (successfulClicks === 0) {
+      console.error('⚠️  No se encontró el botón "Descubrir". Revisa el selector HTML.');
+    }
 
     console.log('⏳ Esperando 3 segundos para obtener resultados...');
     await new Promise((resolve) => setTimeout(resolve, 3000));
