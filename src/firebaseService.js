@@ -10,7 +10,8 @@ import {
   updateDoc,
   deleteDoc,
   Timestamp,
-  onSnapshot
+  onSnapshot,
+  writeBatch
 } from 'firebase/firestore'
 
 // Crear un nuevo intercambio
@@ -70,24 +71,51 @@ export const getHostExchanges = async (hostEmail) => {
   }
 }
 
-// Agregar un emparejamiento
-export const addPair = async (exchangeId, from, to) => {
+// Agregar un emparejamiento (con validación para evitar duplicados)
+export const addPairAtomic = async (exchangeId, from, to) => {
   try {
     const docRef = doc(db, 'exchanges', exchangeId)
-    const exchange = await getExchange(exchangeId)
+    const exchange = await getDoc(docRef)
 
-    const updatedPairs = [...exchange.pairs, { from, to }]
+    if (!exchange.exists()) {
+      throw new Error('Intercambio no encontrado')
+    }
 
-    await updateDoc(docRef, {
+    const exchangeData = exchange.data()
+    const pairs = exchangeData.pairs || []
+
+    // Verificar si 'from' ya tiene una asignación
+    const alreadyAssigned = pairs.some(p => p.from === from)
+    if (alreadyAssigned) {
+      return pairs.find(p => p.from === from).to
+    }
+
+    // Verificar si 'to' ya está asignado a alguien más
+    const recipientAlreadyUsed = pairs.some(p => p.to === to)
+    if (recipientAlreadyUsed) {
+      throw new Error(`${to} ya tiene un regalador asignado. Intenta de nuevo.`)
+    }
+
+    // Usar batch para garantizar atomicidad
+    const batch = writeBatch(db)
+    const updatedPairs = [...pairs, { from, to }]
+    
+    batch.update(docRef, {
       pairs: updatedPairs,
       updatedAt: Timestamp.now()
     })
 
-    return updatedPairs
+    await batch.commit()
+    return to
   } catch (error) {
     console.error('Error agregando emparejamiento:', error)
     throw error
   }
+}
+
+// Agregar un emparejamiento (método antiguo, mantener por compatibilidad)
+export const addPair = async (exchangeId, from, to) => {
+  return addPairAtomic(exchangeId, from, to)
 }
 
 // Actualizar participantes

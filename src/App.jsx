@@ -163,14 +163,17 @@ function App() {
     const randomIndex = Math.floor(Math.random() * available.length)
     const assigned = available[randomIndex]
 
-    setAssignedTo(assigned)
-    const newPairs = [...usedPairs, { from: selectedName, to: assigned }]
-    setUsedPairs(newPairs)
-
     try {
-      await addPair(currentSessionId, selectedName, assigned)
+      // Intenta asignar - si falla, otro usuario lo reclamó primero
+      const result = await addPair(currentSessionId, selectedName, assigned)
+      setAssignedTo(result)
+      const newPairs = [...usedPairs, { from: selectedName, to: result }]
+      setUsedPairs(newPairs)
     } catch (error) {
-      console.error('Error:', error)
+      console.error('Error asignando:', error)
+      // Si hay error, significa que otro usuario reclamó a esa persona primero
+      // Mostrar mensaje y permitir reintentar
+      alert(`Oops! ${assigned} fue rápido y lo reclamó otro. Intenta de nuevo 🎲`)
     }
   }
 
