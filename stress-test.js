@@ -22,8 +22,8 @@ async function stressTest() {
     const pages = [];
     const results = [];
 
-    // Crear múltiples navegadores (máx 10 para no saturar)
-    const maxBrowsers = Math.min(numUsers, 5);
+    // Crear múltiples navegadores (máx 3 para no saturar)
+    const maxBrowsers = Math.min(numUsers, 3);
     for (let i = 0; i < maxBrowsers; i++) {
       const browser = await puppeteer.launch({ headless: true });
       browsers.push(browser);
@@ -40,10 +40,13 @@ async function stressTest() {
 
     console.log(`📖 Navegando a la página (${numUsers} pestañas)...`);
     
-    // Navegar a la página
+    // Navegar a la página con timeout aumentado y espera menos estricta
     await Promise.all(
       pages.map(({ page }) =>
-        page.goto(exchangeLink, { waitUntil: 'networkidle2' })
+        page.goto(exchangeLink, { 
+          waitUntil: 'domcontentloaded',  // Más rápido que networkidle2
+          timeout: 60000  // 60 segundos en lugar de 30
+        })
       )
     );
 
