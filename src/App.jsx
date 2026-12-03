@@ -569,92 +569,95 @@ function App() {
               </div>
             </div>
 
-            {/* Links */}
-            <div className="bg-purple-50 rounded-2xl p-6">
-              <h3 className="text-xl font-black text-purple-800 mb-3">🔗 Links de Acceso</h3>
-              <div className="space-y-2">
-                {shareLinks.map((link, idx) => (
-                  <div key={idx} className="flex gap-2 items-center">
-                    <input
-                      type="text"
-                      value={link}
-                      readOnly
-                      className="flex-1 px-3 py-2 bg-white border border-purple-300 rounded text-xs font-mono"
-                    />
-                    <button
-                      onClick={() => copyToClipboard(link)}
-                      className="bg-purple-600 text-white px-3 py-2 rounded font-bold"
-                    >
-                      📋
-                    </button>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            <div className="bg-blue-50 rounded-2xl p-6 space-y-4">
-              <div>
-                <h3 className="text-xl font-black text-blue-800">Asignación manual</h3>
-                <p className="text-sm text-blue-700">Corrige un sorteo eliminando primero el emparejamiento anterior.</p>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <select
-                  value={manualFrom}
-                  onChange={(e) => {
-                    setManualFrom(e.target.value)
-                    setManualTo('')
-                  }}
-                  className="w-full px-4 py-3 border-2 border-blue-300 rounded-xl font-semibold bg-white"
-                >
-                  <option value="">Quién regala</option>
-                  {unassignedGivers.map(name => (
-                    <option key={name} value={name}>{name}</option>
-                  ))}
-                </select>
-                <select
-                  value={manualTo}
-                  onChange={(e) => setManualTo(e.target.value)}
-                  disabled={!manualFrom}
-                  className="w-full px-4 py-3 border-2 border-blue-300 rounded-xl font-semibold bg-white disabled:bg-gray-100"
-                >
-                  <option value="">Quién recibe</option>
-                  {availableManualRecipients.map(name => (
-                    <option key={name} value={name}>{name}</option>
-                  ))}
-                </select>
-              </div>
-              <button
-                onClick={assignManualPerson}
-                disabled={!manualFrom || !manualTo}
-                className="w-full bg-blue-600 hover:bg-blue-700 disabled:bg-blue-300 text-white font-bold py-3 px-4 rounded-xl"
-              >
-                Asignar manualmente
-              </button>
-              {usedPairs.length > 0 && (
-                <div className="space-y-2 pt-2">
-                  <p className="font-bold text-blue-900">Emparejamientos actuales</p>
-                  {usedPairs.map((pair, index) => (
-                    <div key={`${pair.from}-${pair.to}-${index}`} className="flex items-center justify-between gap-3 bg-white p-3 rounded-xl">
-                      <span className="font-semibold text-gray-800">{pair.from} → {pair.to}</span>
-                      <button
-                        onClick={() => removeManualPair(pair.from, pair.to)}
-                        className="bg-red-500 hover:bg-red-600 text-white font-bold py-1 px-3 rounded-lg"
-                      >
-                        Eliminar
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            {/* Botón mostrar/ocultar */}
             <button
               onClick={() => setShowPairs(!showPairs)}
               className="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-black py-3 px-6 rounded-xl text-lg"
             >
               {showPairs ? '👁️ Ocultar emparejamientos' : '👁️ Ver emparejamientos'}
             </button>
+
+            {showPairs && (
+              <>
+                {/* Links */}
+                <div className="bg-purple-50 rounded-2xl p-6">
+                  <h3 className="text-xl font-black text-purple-800 mb-3">🔗 Links de Acceso</h3>
+                  <div className="space-y-2">
+                    {shareLinks.map((link, idx) => (
+                      <div key={idx} className="flex gap-2 items-center">
+                        <input
+                          type="text"
+                          value={link}
+                          readOnly
+                          className="flex-1 px-3 py-2 bg-white border border-purple-300 rounded text-xs font-mono"
+                        />
+                        <button
+                          onClick={() => copyToClipboard(link)}
+                          className="bg-purple-600 text-white px-3 py-2 rounded font-bold"
+                        >
+                          📋
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="bg-blue-50 rounded-2xl p-6 space-y-4">
+                  <div>
+                    <h3 className="text-xl font-black text-blue-800">Asignación manual</h3>
+                    <p className="text-sm text-blue-700">Corrige un sorteo eliminando primero el emparejamiento anterior.</p>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <select
+                      value={manualFrom}
+                      onChange={(e) => {
+                        setManualFrom(e.target.value)
+                        setManualTo('')
+                      }}
+                      className="w-full px-4 py-3 border-2 border-blue-300 rounded-xl font-semibold bg-white"
+                    >
+                      <option value="">Quién regala</option>
+                      {unassignedGivers.map(name => (
+                        <option key={name} value={name}>{name}</option>
+                      ))}
+                    </select>
+                    <select
+                      value={manualTo}
+                      onChange={(e) => setManualTo(e.target.value)}
+                      disabled={!manualFrom}
+                      className="w-full px-4 py-3 border-2 border-blue-300 rounded-xl font-semibold bg-white disabled:bg-gray-100"
+                    >
+                      <option value="">Quién recibe</option>
+                      {availableManualRecipients.map(name => (
+                        <option key={name} value={name}>{name}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <button
+                    onClick={assignManualPerson}
+                    disabled={!manualFrom || !manualTo}
+                    className="w-full bg-blue-600 hover:bg-blue-700 disabled:bg-blue-300 text-white font-bold py-3 px-4 rounded-xl"
+                  >
+                    Asignar manualmente
+                  </button>
+                  {usedPairs.length > 0 && (
+                    <div className="space-y-2 pt-2">
+                      <p className="font-bold text-blue-900">Emparejamientos actuales</p>
+                      {usedPairs.map((pair, index) => (
+                        <div key={`${pair.from}-${pair.to}-${index}`} className="flex items-center justify-between gap-3 bg-white p-3 rounded-xl">
+                          <span className="font-semibold text-gray-800">{pair.from} → {pair.to}</span>
+                          <button
+                            onClick={() => removeManualPair(pair.from, pair.to)}
+                            className="bg-red-500 hover:bg-red-600 text-white font-bold py-1 px-3 rounded-lg"
+                          >
+                            Eliminar
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </>
+            )}
 
             {/* Tabla de emparejamientos (oculta por defecto) */}
             {showPairs && (
