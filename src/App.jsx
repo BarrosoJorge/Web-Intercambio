@@ -5,6 +5,7 @@ import {
   getExchange,
   getHostExchanges,
   addPair,
+  removePair,
   deleteExchange,
   listenToExchange,
 } from './firebaseService'
@@ -26,6 +27,8 @@ function App() {
   const [exchangeData, setExchangeData] = useState(null)
   const [showPairs, setShowPairs] = useState(false)
   const [shareLinks, setShareLinks] = useState([])
+  const [manualFrom, setManualFrom] = useState('')
+  const [manualTo, setManualTo] = useState('')
 
   // Detectar link compartido
   useEffect(() => {
@@ -191,6 +194,47 @@ function App() {
     }
   }
 
+  const assignManualPerson = async () => {
+    if (!manualFrom || !manualTo) {
+      alert('Selecciona quién regala y quién recibe')
+      return
+    }
+
+    setLoading(true)
+    try {
+      const assigned = await addPair(currentSessionId, manualFrom, manualTo)
+      setUsedPairs(currentPairs => {
+        if (currentPairs.some(pair => pair.from === manualFrom)) return currentPairs
+        return [...currentPairs, { from: manualFrom, to: assigned }]
+      })
+      setManualFrom('')
+      setManualTo('')
+    } catch (error) {
+      console.error('Error asignando manualmente:', error)
+      alert(error.message || 'Error al asignar el participante')
+    }
+    setLoading(false)
+  }
+
+  const removeManualPair = async (from, to) => {
+    const confirm = window.confirm(`¿Eliminar el emparejamiento ${from} → ${to}?`)
+    if (!confirm) return
+
+    setLoading(true)
+    try {
+      await removePair(currentSessionId, from, to)
+      setUsedPairs(currentPairs => currentPairs.filter(pair => pair.from !== from || pair.to !== to))
+      if (manualFrom === from) {
+        setManualFrom('')
+        setManualTo('')
+      }
+    } catch (error) {
+      console.error('Error eliminando emparejamiento:', error)
+      alert(error.message || 'Error al eliminar el emparejamiento')
+    }
+    setLoading(false)
+  }
+
   const accessExchange = async (exchange) => {
     setLoading(true)
     try {
@@ -201,6 +245,8 @@ function App() {
         setUsedPairs(data.pairs || [])
         setCurrentSessionId(exchange.id)
         setShowPairs(false)
+        setManualFrom('')
+        setManualTo('')
         setShareLinks([`${window.location.origin}?session=${exchange.id}`])
         setCurrentPage('organizer-view')
       }
@@ -239,6 +285,8 @@ function App() {
     setShowHostLogin(false)
     setShowPairs(false)
     setShareLinks([])
+    setManualFrom('')
+    setManualTo('')
     setCurrentPage('home')
     window.history.replaceState({}, document.title, window.location.pathname)
   }
@@ -246,6 +294,8 @@ function App() {
   // Calcular estadísticas
   const countPendingGive = participants.length - usedPairs.length
   const countPendingReceive = participants.length - usedPairs.filter((p, i) => usedPairs.findIndex(x => x.to === p.to) === i).length
+  const unassignedGivers = participants.filter(name => !usedPairs.some(pair => pair.from === name))
+  const availableManualRecipients = manualFrom ? getAvailablePeople(manualFrom) : []
 
   const getParticipantStatus = (name) => {
     const givePair = usedPairs.find(p => p.from === name)
@@ -540,6 +590,62 @@ function App() {
                   </div>
                 ))}
               </div>
+            </div>
+
+            <div className="bg-blue-50 rounded-2xl p-6 space-y-4">
+              <div>
+                <h3 className="text-xl font-black text-blue-800">Asignación manual</h3>
+                <p className="text-sm text-blue-700">Corrige un sorteo eliminando primero el emparejamiento anterior.</p>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <select
+                  value={manualFrom}
+                  onChange={(e) => {
+                    setManualFrom(e.target.value)
+                    setManualTo('')
+                  }}
+                  className="w-full px-4 py-3 border-2 border-blue-300 rounded-xl font-semibold bg-white"
+                >
+                  <option value="">Quién regala</option>
+                  {unassignedGivers.map(name => (
+                    <option key={name} value={name}>{name}</option>
+                  ))}
+                </select>
+                <select
+                  value={manualTo}
+                  onChange={(e) => setManualTo(e.target.value)}
+                  disabled={!manualFrom}
+                  className="w-full px-4 py-3 border-2 border-blue-300 rounded-xl font-semibold bg-white disabled:bg-gray-100"
+                >
+                  <option value="">Quién recibe</option>
+                  {availableManualRecipients.map(name => (
+                    <option key={name} value={name}>{name}</option>
+                  ))}
+                </select>
+              </div>
+              <button
+                onClick={assignManualPerson}
+                disabled={!manualFrom || !manualTo}
+                className="w-full bg-blue-600 hover:bg-blue-700 disabled:bg-blue-300 text-white font-bold py-3 px-4 rounded-xl"
+              >
+                Asignar manualmente
+              </button>
+              {usedPairs.length > 0 && (
+                <div className="space-y-2 pt-2">
+                  <p className="font-bold text-blue-900">Emparejamientos actuales</p>
+                  {usedPairs.map((pair, index) => (
+                    <div key={`${pair.from}-${pair.to}-${index}`} className="flex items-center justify-between gap-3 bg-white p-3 rounded-xl">
+                      <span className="font-semibold text-gray-800">{pair.from} → {pair.to}</span>
+                      <button
+                        onClick={() => removeManualPair(pair.from, pair.to)}
+                        className="bg-red-500 hover:bg-red-600 text-white font-bold py-1 px-3 rounded-lg"
+                      >
+                        Eliminar
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
 
             {/* Botón mostrar/ocultar */}

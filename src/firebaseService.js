@@ -90,6 +90,10 @@ export const addPairAtomic = async (exchangeId, from, to) => {
       const exchangeData = exchangeSnap.data()
       const pairs = exchangeData.pairs || []
 
+      if (!exchangeData.participants?.includes(from) || !exchangeData.participants?.includes(to)) {
+        throw new Error('Los participantes seleccionados no pertenecen al intercambio')
+      }
+
       // Verificar si 'from' ya tiene una asignación
       const alreadyAssigned = pairs.some(p => p.from === from)
       if (alreadyAssigned) {
@@ -109,6 +113,11 @@ export const addPairAtomic = async (exchangeId, from, to) => {
         return { success: false, reason: 'self_assignment' }
       }
 
+      const createsReversePair = pairs.some(pair => pair.from === to && pair.to === from)
+      if (createsReversePair) {
+        return { success: false, reason: 'reverse_pair' }
+      }
+
       // Agregar el nuevo par
       const updatedPairs = [...pairs, { from, to }]
       
@@ -126,6 +135,8 @@ export const addPairAtomic = async (exchangeId, from, to) => {
         throw new Error(`${to} fue reclado por otro usuario justo antes. Intenta de nuevo.`)
       } else if (result.reason === 'self_assignment') {
         throw new Error('No puedes regalarte a ti mismo')
+      } else if (result.reason === 'reverse_pair') {
+        throw new Error('No se permiten regalos de ida y vuelta')
       }
     }
 
@@ -139,6 +150,35 @@ export const addPairAtomic = async (exchangeId, from, to) => {
 // Agregar un emparejamiento (método antiguo, mantener por compatibilidad)
 export const addPair = async (exchangeId, from, to) => {
   return addPairAtomic(exchangeId, from, to)
+}
+
+// Eliminar un emparejamiento para que el anfitrión pueda corregirlo.
+export const removePair = async (exchangeId, from, to) => {
+  try {
+    await runTransaction(db, async (transaction) => {
+      const docRef = doc(db, 'exchanges', exchangeId)
+      const exchangeSnap = await transaction.get(docRef)
+
+      if (!exchangeSnap.exists()) {
+        throw new Error('Intercambio no encontrado')
+      }
+
+      const pairs = exchangeSnap.data().pairs || []
+      const pairIndex = pairs.findIndex(pair => pair.from === from && pair.to === to)
+
+      if (pairIndex === -1) {
+        throw new Error('El emparejamiento ya no existe')
+      }
+
+      transaction.update(docRef, {
+        pairs: pairs.filter((_, index) => index !== pairIndex),
+        updatedAt: Timestamp.now()
+      })
+    })
+  } catch (error) {
+    console.error('Error eliminando emparejamiento:', error)
+    throw error
+  }
 }
 
 // Actualizar participantes
